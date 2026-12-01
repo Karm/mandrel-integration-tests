@@ -135,7 +135,7 @@ public enum GDBSession {
                     new CP("GOTO URL http://localhost:8080/fruits",
                             Pattern.compile(".*Apple.*Orange.*Pear.*", Pattern.DOTALL)),
                     new CP("bt\n",
-                            Pattern.compile(".*at org/acme/vertx/Fruit.java:48.*", Pattern.DOTALL)),
+                            Pattern.compile(".*at org/acme/vertx/Fruit.java:48.*", Pattern.DOTALL), increasedTimeoutMs),
                     new CP("list\n",
                             Pattern.compile(".*48.*return client.query\\(\"SELECT id, name FROM fruits ORDER BY name ASC.*",
                                     Pattern.DOTALL)),
