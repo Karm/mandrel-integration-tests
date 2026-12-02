@@ -507,9 +507,7 @@ public enum BuildAndRunCmds {
             new String[][] {
                     { "mvn", "--batch-mode", "package" },
                     { "native-image", "--initialize-at-build-time=.", "--no-fallback",
-                            "-J--add-opens=java.base/java.lang=ALL-UNNAMED",
-                            "-J--add-opens=java.desktop/com.sun.imageio.plugins.common=ALL-UNNAMED",
-                            "-J--add-exports=java.desktop/com.sun.imageio.plugins.common=ALL-UNNAMED",
+                            "--add-opens=java.desktop/com.sun.imageio.plugins.common=ALL-UNNAMED",
                             "-jar", "./target/reslocations.jar", "target/reslocations" } },
             new String[][] {
                     { IS_THIS_WINDOWS ? "target\\reslocations.exe" : "./target/reslocations" } }
