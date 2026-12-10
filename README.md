@@ -43,6 +43,21 @@ One can fine-tune excluded test cases or tests with `excludeTags`, e.g. `-Dexclu
 to exclude all `runtimes` tests or `-DexcludeTags=helidon` to exclude just one of them. 
 You can also exclude everything and include just `reproducers` suite: `-DexcludeTags=all -DincludeTags=reproducers`
 
+### JFR container events regression test
+
+This test runs on Linux with Native Image 25.0.6 or later and requires a
+working Podman or Docker setup with CPU and memory limits. To run it on its
+own with the Native Image distribution under test on `PATH`:
+
+```sh
+mvn test -Ptestsuite -DincludeTags=jfr -Dtest=JFRTest#jfrContainerEventsTest
+```
+
+The test builds the JFR smoke app with container detection disabled in the
+builder JVM, then verifies its JFR container events and resource limits when run
+in a container. For rootless Podman, add
+`-DPODMAN_WITH_SUDO=false -DROOTLESS_CONTAINER_RUNTIME=true`.
+
 ## Downloading a lot of data
 
 While the testsuite itself doesn't have many dependencies, it downloads all that is needed

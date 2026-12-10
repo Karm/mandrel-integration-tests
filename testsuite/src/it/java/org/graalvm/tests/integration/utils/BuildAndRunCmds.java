@@ -451,7 +451,8 @@ public enum BuildAndRunCmds {
                     IS_THIS_WINDOWS ?
                             new String[] { "pwsh", "-c", "\"Expand-Archive -Path test_data.txt.zip -DestinationPath target -Force\"" }
                             : new String[] { "unzip", "test_data.txt.zip", "-d", "target" },
-                    { "native-image", "--enable-monitoring=jfr", "-jar", "target/debug-symbols-smoke.jar", "target/debug-symbols-smoke" } },
+                    { "native-image", BuildAndRunCmds.JFR_SMOKE_BUILDER_JVM_OPTION, "--enable-monitoring=jfr", "-jar",
+                            "target/debug-symbols-smoke.jar", "target/debug-symbols-smoke" } },
             new String[][] {
                     { "java", "-jar", "./target/debug-symbols-smoke.jar" },
                     { "java",
@@ -703,6 +704,8 @@ public enum BuildAndRunCmds {
                     "quay.io/karmkarm/hyperfoil:0.25.2", "standalone" };
         }
     }
+
+    public static final String JFR_SMOKE_BUILDER_JVM_OPTION = "<JFR_SMOKE_BUILDER_JVM_OPTION>";
 
     public final String[][] buildCommands;
     public final String[][] runCommands;
