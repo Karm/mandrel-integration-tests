@@ -37,7 +37,11 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+
+import jdk.jfr.consumer.RecordedEvent;
+import jdk.jfr.consumer.RecordingFile;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -64,6 +68,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.graalvm.tests.integration.utils.BuildAndRunCmds.JFR_SMOKE_BUILDER_JVM_OPTION;
 import static org.graalvm.tests.integration.utils.Commands.BUILDER_IMAGE;
 import static org.graalvm.tests.integration.utils.Commands.CONTAINER_RUNTIME;
 import static org.graalvm.tests.integration.utils.Commands.IS_THIS_MACOS;
@@ -86,6 +91,7 @@ import static org.graalvm.tests.integration.utils.Commands.openSSHTunnel;
 import static org.graalvm.tests.integration.utils.Commands.pidKiller;
 import static org.graalvm.tests.integration.utils.Commands.processStopper;
 import static org.graalvm.tests.integration.utils.Commands.quarkusEnv;
+import static org.graalvm.tests.integration.utils.Commands.removeContainer;
 import static org.graalvm.tests.integration.utils.Commands.removeContainers;
 import static org.graalvm.tests.integration.utils.Commands.replaceSwitchesInCmd;
 import static org.graalvm.tests.integration.utils.Commands.runCommand;
@@ -131,6 +137,78 @@ public class JFRTest {
     @Tag("jfr")
     public void jfrSmokeTest(TestInfo testInfo) throws IOException, InterruptedException {
         jfrSmoke(testInfo, Apps.JFR_SMOKE);
+    }
+
+    @Test
+    @Tag("jfr")
+    @EnabledOnOs(OS.LINUX)
+    @IfMandrelVersion(min = "25.0.6")
+    public void jfrContainerEventsTest(TestInfo testInfo) throws IOException, InterruptedException {
+        final Apps app = Apps.JFR_SMOKE;
+        final Path appDir = Path.of(BASE_DIR, app.dir).toAbsolutePath();
+        final String cn = testInfo.getTestClass().orElseThrow().getCanonicalName();
+        final String mn = testInfo.getTestMethod().orElseThrow().getName();
+        final StringBuilder report = new StringBuilder();
+        final Path logs = appDir.resolve("logs");
+        final File processLog = logs.resolve("container-events.log").toFile();
+        final Path recording = logs.resolve("flight-container.jfr");
+        final Path archivedLog = getLogsDir(cn, mn).resolve(processLog.getName());
+        final String containerName = "jfr-container-events-" + ProcessHandle.current().pid();
+        final List<String> eventNames = List.of("jdk.ContainerConfiguration", "jdk.ContainerCPUUsage",
+                "jdk.ContainerCPUThrottling", "jdk.ContainerMemoryUsage", "jdk.ContainerIOUsage");
+        Process process = null;
+        try {
+            cleanTarget(app);
+            Files.createDirectories(logs);
+            Files.deleteIfExists(processLog.toPath());
+            Files.deleteIfExists(recording);
+
+            // If the builder JVM detects the test harness's container, it instruments the JFR
+            // container event classes at build time and masks the bug. Disable detection in the
+            // builder JVM only (-J), so the executable still detects its runtime container.
+            builderRoutine(app, report, cn, mn, appDir.toFile(), processLog, null,
+                    Map.of(JFR_SMOKE_BUILDER_JVM_OPTION, "-J-XX:-UseContainerSupport"));
+
+            // Emit at chunk start so even the short-lived smoke app records every event.
+            final StringBuilder settings = new StringBuilder("<configuration version=\"2.0\" label=\"Container events\">\n");
+            for (String name : eventNames) {
+                settings.append("""
+                        <event name="%s">
+                          <setting name="enabled">true</setting>
+                          <setting name="period">beginChunk</setting>
+                        </event>
+                        """.formatted(name));
+            }
+            Files.writeString(logs.resolve("container-events.jfc"), settings.append("</configuration>\n"));
+            final List<String> cmd = getRunCommand(CONTAINER_RUNTIME, "run", "--rm", "-i", "--name", containerName,
+                    "--cpus=1", "--memory=512m", "-u", getUnixUIDGID(), "-v", appDir + ":/project:z", "-w", "/project",
+                    "registry.access.redhat.com/ubi10/ubi-minimal:10.1", "./target/debug-symbols-smoke",
+                    "-XX:StartFlightRecording=settings=logs/container-events.jfc,filename=logs/flight-container.jfr");
+            Logs.appendlnSection(report, String.join(" ", cmd));
+            process = runCommand(cmd, appDir.toFile(), processLog, null, appDir.resolve("test_data_small.txt").toFile());
+            assertNotNull(process, "Could not start the runtime container; see " + archivedLog);
+            assertTrue(process.waitFor(2, TimeUnit.MINUTES), "Runtime container timed out; see " + archivedLog);
+            assertEquals(0, process.exitValue(), "Runtime container failed; see " + archivedLog);
+            assertTrue(Files.isRegularFile(recording), "No JFR recording was created; see " + archivedLog);
+
+            final List<RecordedEvent> events = RecordingFile.readAllEvents(recording);
+            for (String name : eventNames) {
+                assertTrue(events.stream().anyMatch(event -> name.equals(event.getEventType().getName())),
+                        "Missing " + name + "; see " + getLogsDir(cn, mn).resolve(recording.getFileName()));
+            }
+            final RecordedEvent configuration = events.stream()
+                    .filter(event -> "jdk.ContainerConfiguration".equals(event.getEventType().getName()))
+                    .findFirst().orElseThrow();
+            assertEquals(512L * 1024 * 1024, configuration.getLong("memoryLimit"), "Unexpected container memory limit");
+            assertTrue(configuration.getLong("cpuSlicePeriod") > 0, "Expected a positive CPU period");
+            assertEquals(configuration.getLong("cpuSlicePeriod"), configuration.getLong("cpuQuota"),
+                    "Expected a CPU quota of one core");
+        } finally {
+            if (process != null && process.isAlive()) {
+                removeContainer(containerName);
+            }
+            cleanup(process, cn, mn, report, app, processLog, recording.toFile());
+        }
     }
 
     /**
@@ -610,7 +688,7 @@ public class JFRTest {
             // Build and run
             processLog = Path.of(appDir.getAbsolutePath(), "logs", "build-and-run.log").toFile();
             // In this case, four commands are used to run the app, JVM, JVM JFR, Native, Native JFR
-            builderRoutine(app, report, cn, mn, appDir, processLog);
+            builderRoutine(app, report, cn, mn, appDir, processLog, null, Map.of(JFR_SMOKE_BUILDER_JVM_OPTION, ""));
 
             final File inputData = Path.of(BASE_DIR, app.dir, "target", "test_data.txt").toFile();
 
