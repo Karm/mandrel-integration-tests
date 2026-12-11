@@ -71,5 +71,47 @@
                 </plugins>
             </build>
         </profile>
+        <!-- OK6/NOK6: for Mandrel 25.0.6+ where compressed references are the
+             default, raising the monitor field offset boundary 480/481 -> 495/496 fields. -->
+        <profile>
+            <id>OK6</id>
+            <build>
+                <finalName>monitor-field-offsets-ok</finalName>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <version>${maven-jar-plugin.version}</version>
+                        <configuration>
+                            <archive>
+                                <manifest>
+                                    <mainClass>monitor_field_offset.Main494</mainClass>
+                                </manifest>
+                            </archive>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>NOK6</id>
+            <build>
+                <finalName>monitor-field-offsets-nok</finalName>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <version>${maven-jar-plugin.version}</version>
+                        <configuration>
+                            <archive>
+                                <manifest>
+                                    <mainClass>monitor_field_offset.Main495</mainClass>
+                                </manifest>
+                            </archive>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

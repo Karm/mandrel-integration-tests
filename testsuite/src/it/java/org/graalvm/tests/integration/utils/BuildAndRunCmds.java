@@ -25,6 +25,7 @@ import static org.graalvm.tests.integration.AppReproducersTest.BASE_DIR;
 import static org.graalvm.tests.integration.AppReproducersTest.BUILDX_LOAD_TOKEN;
 import static org.graalvm.tests.integration.AppReproducersTest.LOCALEINCLUDES_TOKEN_1;
 import static org.graalvm.tests.integration.AppReproducersTest.LOCALEINCLUDES_TOKEN_2;
+import static org.graalvm.tests.integration.AppReproducersTest.MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN;
 import static org.graalvm.tests.integration.AppReproducersTest.RUNTIME_IMAGE_BASE_TOKEN;
 import static org.graalvm.tests.integration.PerfCheckTest.FINAL_NAME_TOKEN;
 import static org.graalvm.tests.integration.PerfCheckTest.GC_HEAP_MB;
@@ -514,7 +515,7 @@ public enum BuildAndRunCmds {
     ),
     MONITOR_OFFSET_OK(
             new String[][] {
-                    { "mvn", "--batch-mode", "package", "-POK" },
+                    { "mvn", "--batch-mode", "package", "-POK" + MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN },
                     { "native-image", "-R:-InstallSegfaultHandler", "-march=native", "--gc=serial", "--no-fallback",
                             "-jar", "target/monitor-field-offsets-ok.jar", "target/monitor-field-offsets-ok" } },
             new String[][] {
@@ -522,13 +523,13 @@ public enum BuildAndRunCmds {
     ),
     MONITOR_OFFSET_NOK(
             new String[][] {
-                    { "mvn", "--batch-mode", "package", "-PNOK" },
+                    { "mvn", "--batch-mode", "package", "-PNOK" + MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN },
                     { "native-image", "-R:-InstallSegfaultHandler", "-march=native", "--gc=serial", "--no-fallback",
                             "-jar", "target/monitor-field-offsets-nok.jar", "target/monitor-field-offsets-nok" } }
     ),
     MONITOR_OFFSET_OK_BUILDER_IMAGE(
             new String[][] {
-                    { "mvn", "--batch-mode", "package", "-POK" },
+                    { "mvn", "--batch-mode", "package", "-POK" + MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN },
                     { CONTAINER_RUNTIME, "run", "-u", IS_THIS_WINDOWS ? "" : getUnixUIDGID(),
                             "-t", "-v", BASE_DIR + File.separator + "apps" + File.separator + "monitor-field-offset:/project:z",
                             "--name", ContainerNames.MONITOR_OFFSET_BUILDER_IMAGE.name,
@@ -542,7 +543,7 @@ public enum BuildAndRunCmds {
     ),
     MONITOR_OFFSET_NOK_BUILDER_IMAGE(
             new String[][] {
-                    { "mvn", "--batch-mode", "package", "-PNOK" },
+                    { "mvn", "--batch-mode", "package", "-PNOK" + MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN },
                     { CONTAINER_RUNTIME, "run", "-u", IS_THIS_WINDOWS ? "" : getUnixUIDGID(),
                             "-t", "-v", BASE_DIR + File.separator + "apps" + File.separator + "monitor-field-offset:/project:z",
                             "--name", ContainerNames.MONITOR_OFFSET_BUILDER_IMAGE.name,
