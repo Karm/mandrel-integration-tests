@@ -110,6 +110,8 @@ public class AppReproducersTest {
     public static final String BASE_DIR = getBaseDir();
     public static final String LOCALEINCLUDES_TOKEN_1 = "<TZ_INCLUDE_TOKEN_1>";
     public static final String LOCALEINCLUDES_TOKEN_2 = "<TZ_INCLUDE_TOKEN_2>";
+    // Flips the monitor-offset Maven profile at run time: "" -> -POK/-PNOK, "6" -> -POK6/-PNOK6.
+    public static final String MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN = "<MONITOR_OFFSET_PROFILE_SUFFIX>";
 
     public static final String RUNTIME_IMAGE_BASE_TOKEN = "<RUNTIME_IMAGE_BASE>";
     public static final String BUILDX_LOAD_TOKEN = "<BUILDX_PUSH>";
@@ -709,20 +711,35 @@ public class AppReproducersTest {
 
     @Test
     @Tag("builder-image")
-    @IfMandrelVersion(minJDK = "21.0.3", inContainer = true)
+    @IfMandrelVersion(minJDK = "21.0.3", max = "25.0.5.1", inContainer = true)
     public void monitorFieldOffsetContainerTest(TestInfo testInfo) throws IOException, InterruptedException {
-        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE);
-        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE);
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "", "Main480");
     }
 
     @Test
-    @IfMandrelVersion(minJDK = "21.0.3", max = "25.0.999")
-    public void monitorFieldOffsetTest(TestInfo testInfo) throws IOException, InterruptedException {
-        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK);
-        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK);
+    @Tag("builder-image")
+    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    public void monitorFieldOffsetContainerTestCompressedRefs(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "6");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "6", "Main495");
     }
 
-    public void monitorFieldOffsetOK(TestInfo testInfo, Apps app) throws IOException, InterruptedException {
+    @Test
+    @IfMandrelVersion(minJDK = "21.0.3", max = "25.0.5.1")
+    public void monitorFieldOffsetTest(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "", "Main480");
+    }
+
+    @Test
+    @IfMandrelVersion(min = "25.0.6")
+    public void monitorFieldOffsetTestCompressedRefs(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "6");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "6", "Main495");
+    }
+
+    public void monitorFieldOffsetOK(TestInfo testInfo, Apps app, String profileSuffix) throws IOException, InterruptedException {
         LOGGER.info("Testing app: " + app);
         Process process = null;
         File processLog = null;
@@ -741,7 +758,8 @@ public class AppReproducersTest {
 
             // OK version
             processLog = Path.of(appDir.getAbsolutePath(), "logs", "build-and-run.log").toFile();
-            builderRoutine(app, report, cn, mn, appDir, processLog);
+            builderRoutine(app, report, cn, mn, appDir, processLog, null,
+                    Map.of(MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN, profileSuffix));
             LOGGER.info("Running...");
             final List<String> cmd = getRunCommand(app.buildAndRunCmds.runCommands[0]);
             process = runCommand(cmd, appDir, processLog, app);
@@ -759,7 +777,7 @@ public class AppReproducersTest {
         }
     }
 
-    public void monitorFieldOffsetNOK(TestInfo testInfo, Apps app) throws IOException, InterruptedException {
+    public void monitorFieldOffsetNOK(TestInfo testInfo, Apps app, String profileSuffix, String nokClassSimpleName) throws IOException, InterruptedException {
         LOGGER.info("Testing app: " + app);
         Process process = null;
         File processLog = null;
@@ -778,9 +796,10 @@ public class AppReproducersTest {
 
             // NOK version
             processLog = Path.of(appDir.getAbsolutePath(), "logs", "build-and-run.log").toFile();
-            builderRoutine(app, report, cn, mn, appDir, processLog);
+            builderRoutine(app, report, cn, mn, appDir, processLog, null,
+                    Map.of(MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN, profileSuffix));
             Logs.checkLog(cn, mn, app, processLog);
-            final Pattern pnok = Pattern.compile(".*Class monitor_field_offset.Main480 has an invalid monitor field offset.*");
+            final Pattern pnok = Pattern.compile(".*Class monitor_field_offset." + nokClassSimpleName + " has an invalid monitor field offset.*");
             assertTrue(searchLogLines(pnok, processLog, Charset.defaultCharset()), "Expected pattern " + pnok + " was not found in the log.");
         } finally {
             cleanup(process, cn, mn, report, app, processLog);

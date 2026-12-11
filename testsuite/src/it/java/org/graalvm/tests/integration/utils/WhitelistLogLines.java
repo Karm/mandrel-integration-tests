@@ -626,7 +626,7 @@ public enum WhitelistLogLines {
             final List<Pattern> p = new ArrayList<>();
             p.add(Pattern.compile(".*Failed generating.*"));
             p.add(Pattern.compile(".*The build process encountered an unexpected error.*"));
-            p.add(Pattern.compile(".*monitor_field_offset.Main480 has an invalid monitor field offset.*"));
+            p.add(Pattern.compile(".*monitor_field_offset.Main(480|495) has an invalid monitor field offset.*"));
             p.add(Pattern.compile(".*error report at:.*"));
             if ((UsedVersion.getVersion(inContainer).compareTo(Version.create(25, 0, 0)) >= 0)) {
                 // GraalVM 26 or graal/master that is Labs JDK 25 based adds a warning count at the end of the build output.
