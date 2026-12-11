@@ -110,6 +110,10 @@ public class AppReproducersTest {
     public static final String BASE_DIR = getBaseDir();
     public static final String LOCALEINCLUDES_TOKEN_1 = "<TZ_INCLUDE_TOKEN_1>";
     public static final String LOCALEINCLUDES_TOKEN_2 = "<TZ_INCLUDE_TOKEN_2>";
+    // Flips the monitor-offset Maven profile at run time: "" -> -POK/-PNOK, "6" -> -POK6/-PNOK6.
+    public static final String MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN = "<MONITOR_OFFSET_PROFILE_SUFFIX>";
+    // on -H:+UseCompressedReferences or off -H:-UseCompressedReferences
+    public static final String MONITOR_OFFSET_COMPRESSED_REFS_TOKEN = "<MONITOR_OFFSET_COMPRESSED_REFS>";
 
     public static final String RUNTIME_IMAGE_BASE_TOKEN = "<RUNTIME_IMAGE_BASE>";
     public static final String BUILDX_LOAD_TOKEN = "<BUILDX_PUSH>";
@@ -709,20 +713,76 @@ public class AppReproducersTest {
 
     @Test
     @Tag("builder-image")
-    @IfMandrelVersion(minJDK = "21.0.3", inContainer = true)
+    @IfMandrelVersion(minJDK = "21.0.3", max = "25.0.5.1", inContainer = true)
     public void monitorFieldOffsetContainerTest(TestInfo testInfo) throws IOException, InterruptedException {
-        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE);
-        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE);
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "", "");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "", "Main480", "");
     }
 
     @Test
-    @IfMandrelVersion(minJDK = "21.0.3", max = "25.0.999")
-    public void monitorFieldOffsetTest(TestInfo testInfo) throws IOException, InterruptedException {
-        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK);
-        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK);
+    @Tag("builder-image")
+    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    public void monitorFieldOffsetContainerTestCompressedRefs(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "6", "");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "6", "Main495", "");
     }
 
-    public void monitorFieldOffsetOK(TestInfo testInfo, Apps app) throws IOException, InterruptedException {
+    @Test
+    @Tag("builder-image")
+    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    public void monitorFieldOffsetContainerTestCompressedRefsOn(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "6", "-H:+UseCompressedReferences");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "6", "Main495", "-H:+UseCompressedReferences");
+    }
+
+    @Test
+    @Tag("builder-image")
+    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    public void monitorFieldOffsetContainerTestCompressedRefsOff(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "", "-H:-UseCompressedReferences");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "", "Main480", "-H:-UseCompressedReferences");
+    }
+
+    @Test
+    @IfMandrelVersion(minJDK = "21.0.3", max = "25.0.5.1")
+    public void monitorFieldOffsetTest(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "", "");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "", "Main480", "");
+    }
+
+    @Test
+    @IfMandrelVersion(min = "25.0.6")
+    public void monitorFieldOffsetTestCompressedRefs(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "6", "");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "6", "Main495", "");
+    }
+
+    /**
+     * -H:+UseCompressedReferences is what the default already does.
+     *
+     * @param testInfo
+     * @throws IOException
+     * @throws InterruptedException
+     */
+    @Test
+    @IfMandrelVersion(min = "25.0.6")
+    public void monitorFieldOffsetTestCompressedRefsOn(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "6", "-H:+UseCompressedReferences");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "6", "Main495", "-H:+UseCompressedReferences");
+    }
+
+    /**
+     * turning compressed references OFF on Mandrel 25.0.6+ must bring the layout back to the pre-25.0.6 (8-byte reference)
+     */
+    @Test
+    @IfMandrelVersion(min = "25.0.6")
+    public void monitorFieldOffsetTestCompressedRefsOff(TestInfo testInfo) throws IOException, InterruptedException {
+        monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "", "-H:-UseCompressedReferences");
+        monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "", "Main480", "-H:-UseCompressedReferences");
+    }
+
+    public void monitorFieldOffsetOK(TestInfo testInfo, Apps app, String profileSuffix, String compressedRefsFlag)
+            throws IOException, InterruptedException {
         LOGGER.info("Testing app: " + app);
         Process process = null;
         File processLog = null;
@@ -741,27 +801,31 @@ public class AppReproducersTest {
 
             // OK version
             processLog = Path.of(appDir.getAbsolutePath(), "logs", "build-and-run.log").toFile();
-            builderRoutine(app, report, cn, mn, appDir, processLog);
+            builderRoutine(app, report, cn, mn, appDir, processLog, null,
+                    Map.of(MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN, profileSuffix,
+                            MONITOR_OFFSET_COMPRESSED_REFS_TOKEN, compressedRefsFlag));
             LOGGER.info("Running...");
             final List<String> cmd = getRunCommand(app.buildAndRunCmds.runCommands[0]);
             process = runCommand(cmd, appDir, processLog, app);
-            assertNotNull(process, "The test application failed to run. Check " + getLogsDir(cn, mn) + File.separator + processLog.getName());
+            assertNotNull(process,
+                    "The test application failed to run. Check " + getLogsDir(cn, mn) + File.separator + processLog.getName());
             process.waitFor(5, TimeUnit.SECONDS);
             Logs.appendln(report, appDir.getAbsolutePath());
             Logs.appendlnSection(report, String.join(" ", cmd));
             Logs.checkLog(cn, mn, app, processLog);
             processStopper(process, false);
             final Pattern pok = Pattern.compile(".*Done all 9000 iterations.*");
-            assertTrue(searchLogLines(pok, processLog, Charset.defaultCharset()), "Expected pattern " + pok + " was not found in the log." +
-                    "Perhaps ContendedPaddingWidth default has changed from 128 bytes to something else?");
+            assertTrue(searchLogLines(pok, processLog, Charset.defaultCharset()),
+                    "Expected pattern " + pok + " was not found in the log." +
+                            "Perhaps ContendedPaddingWidth default has changed from 128 bytes to something else?");
         } finally {
             cleanup(process, cn, mn, report, app, processLog);
         }
     }
 
-    public void monitorFieldOffsetNOK(TestInfo testInfo, Apps app) throws IOException, InterruptedException {
+    public void monitorFieldOffsetNOK(TestInfo testInfo, Apps app, String profileSuffix, String nokClassSimpleName,
+            String compressedRefsFlag) throws IOException, InterruptedException {
         LOGGER.info("Testing app: " + app);
-        Process process = null;
         File processLog = null;
         final StringBuilder report = new StringBuilder();
         final File appDir = Path.of(BASE_DIR, app.dir).toFile();
@@ -778,12 +842,16 @@ public class AppReproducersTest {
 
             // NOK version
             processLog = Path.of(appDir.getAbsolutePath(), "logs", "build-and-run.log").toFile();
-            builderRoutine(app, report, cn, mn, appDir, processLog);
+            builderRoutine(app, report, cn, mn, appDir, processLog, null,
+                    Map.of(MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN, profileSuffix,
+                            MONITOR_OFFSET_COMPRESSED_REFS_TOKEN, compressedRefsFlag));
             Logs.checkLog(cn, mn, app, processLog);
-            final Pattern pnok = Pattern.compile(".*Class monitor_field_offset.Main480 has an invalid monitor field offset.*");
-            assertTrue(searchLogLines(pnok, processLog, Charset.defaultCharset()), "Expected pattern " + pnok + " was not found in the log.");
+            final Pattern pnok = Pattern.compile(
+                    ".*Class monitor_field_offset." + nokClassSimpleName + " has an invalid monitor field offset.*");
+            assertTrue(searchLogLines(pnok, processLog, Charset.defaultCharset()),
+                    "Expected pattern " + pnok + " was not found in the log.");
         } finally {
-            cleanup(process, cn, mn, report, app, processLog);
+            cleanup(null, cn, mn, report, app, processLog);
         }
     }
 
