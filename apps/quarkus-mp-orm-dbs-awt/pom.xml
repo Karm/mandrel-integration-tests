@@ -201,6 +201,25 @@
     </build>
     <profiles>
         <profile>
+            <id>pdfbox-bouncycastle</id>
+            <activation>
+                <property>
+                    <name>env.PDFBOX_BOUNCY_CASTLE</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>org.bouncycastle</groupId>
+                    <artifactId>bcprov-jdk18on</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>org.bouncycastle</groupId>
+                    <artifactId>bcpkix-jdk18on</artifactId>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
             <id>native</id>
             <activation>
                 <property>
