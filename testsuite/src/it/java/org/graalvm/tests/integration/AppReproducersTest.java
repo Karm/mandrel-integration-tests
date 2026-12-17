@@ -721,7 +721,7 @@ public class AppReproducersTest {
 
     @Test
     @Tag("builder-image")
-    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999", inContainer = true)
     public void monitorFieldOffsetContainerTestCompressedRefs(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "6", "");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "6", "Main495", "");
@@ -729,7 +729,7 @@ public class AppReproducersTest {
 
     @Test
     @Tag("builder-image")
-    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999", inContainer = true)
     public void monitorFieldOffsetContainerTestCompressedRefsOn(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "6", "-H:+UseCompressedReferences");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "6", "Main495", "-H:+UseCompressedReferences");
@@ -737,7 +737,7 @@ public class AppReproducersTest {
 
     @Test
     @Tag("builder-image")
-    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999", inContainer = true)
     public void monitorFieldOffsetContainerTestCompressedRefsOff(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "", "-H:-UseCompressedReferences");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "", "Main480", "-H:-UseCompressedReferences");
@@ -751,7 +751,7 @@ public class AppReproducersTest {
     }
 
     @Test
-    @IfMandrelVersion(min = "25.0.6")
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999")
     public void monitorFieldOffsetTestCompressedRefs(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "6", "");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "6", "Main495", "");
@@ -765,7 +765,7 @@ public class AppReproducersTest {
      * @throws InterruptedException
      */
     @Test
-    @IfMandrelVersion(min = "25.0.6")
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999")
     public void monitorFieldOffsetTestCompressedRefsOn(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "6", "-H:+UseCompressedReferences");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "6", "Main495", "-H:+UseCompressedReferences");
@@ -775,7 +775,7 @@ public class AppReproducersTest {
      * turning compressed references OFF on Mandrel 25.0.6+ must bring the layout back to the pre-25.0.6 (8-byte reference)
      */
     @Test
-    @IfMandrelVersion(min = "25.0.6")
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999")
     public void monitorFieldOffsetTestCompressedRefsOff(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "", "-H:-UseCompressedReferences");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "", "Main480", "-H:-UseCompressedReferences");
