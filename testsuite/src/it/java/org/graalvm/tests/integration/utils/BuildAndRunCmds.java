@@ -20,6 +20,8 @@
 package org.graalvm.tests.integration.utils;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.graalvm.tests.integration.AppReproducersTest.BASE_DIR;
 import static org.graalvm.tests.integration.AppReproducersTest.BUILDX_LOAD_TOKEN;
@@ -556,6 +558,25 @@ public enum BuildAndRunCmds {
                             MONITOR_OFFSET_COMPRESSED_REFS_TOKEN,
                             "-jar", "target/monitor-field-offsets-nok.jar", "target/monitor-field-offsets-nok" } }
     ),
+    WIDE_MONITOR_OFFSET(
+            new String[][] {
+                    { "mvn", "--batch-mode", "package", "-Pwide-monitor" },
+                    wideMonitorImageCommand("native-image") },
+            new String[][] {
+                    { IS_THIS_WINDOWS ? "target\\wide-monitor-offset.exe" : "./target/wide-monitor-offset" } }
+    ),
+    WIDE_MONITOR_OFFSET_BUILDER_IMAGE(
+            new String[][] {
+                    { "mvn", "--batch-mode", "package", "-Pwide-monitor" },
+                    wideMonitorImageCommand(CONTAINER_RUNTIME, "run", "-u", IS_THIS_WINDOWS ? "" : getUnixUIDGID(),
+                            "-t", "-v", BASE_DIR + File.separator + "apps" + File.separator + "monitor-field-offset:/project:z",
+                            "--name", ContainerNames.MONITOR_OFFSET_BUILDER_IMAGE.name, BUILDER_IMAGE),
+                    { CONTAINER_RUNTIME, "build", "--network=host", "-t", ContainerNames.MONITOR_OFFSET_BUILDER_IMAGE.name, "." } },
+            new String[][] {
+                    { CONTAINER_RUNTIME, "run", IS_THIS_WINDOWS ? "" : "-u", IS_THIS_WINDOWS ? "" : getUnixUIDGID(),
+                            "-t", "-v", BASE_DIR + File.separator + "apps" + File.separator + "monitor-field-offset:/work:z",
+                            ContainerNames.MONITOR_OFFSET_BUILDER_IMAGE.name, "target/wide-monitor-offset" } }
+    ),
     FOR_SERIALIZATION(
             new String[][] {
                     { "mvn", "--batch-mode", "package" },
@@ -695,6 +716,16 @@ public enum BuildAndRunCmds {
                             "/work/target/vthread_props.bin" }
             }
     );
+
+    private static String[] wideMonitorImageCommand(String... launcher) {
+        var command = new ArrayList<>(List.of(launcher));
+        command.addAll(List.of("--gc=serial",
+                "-J--add-exports=org.graalvm.nativeimage.builder/com.oracle.svm.hosted=ALL-UNNAMED",
+                "-J--add-exports=org.graalvm.nativeimage.builder/com.oracle.svm.hosted.meta=ALL-UNNAMED",
+                "--features=monitor_field_offset.WideMonitorOffset$CheckOffset",
+                "-jar", "target/wide-monitor-offset.jar", "target/wide-monitor-offset"));
+        return command.toArray(String[]::new);
+    }
 
     private static String[] hyperfoil() {
         if (IS_THIS_MACOS) {
