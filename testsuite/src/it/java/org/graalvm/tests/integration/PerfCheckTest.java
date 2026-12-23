@@ -732,9 +732,10 @@ public class PerfCheckTest {
 
     public void testQuarkusMPOrmAwt(TestInfo testInfo, boolean inContainer) throws IOException, InterruptedException, URISyntaxException {
         final Apps app = inContainer ? Apps.QUARKUS_BUILDER_IMAGE_MP_ORM_DBS_AWT : Apps.QUARKUS_MP_ORM_DBS_AWT;
+        final Version nativeImageVersion = getVersion(inContainer);
         if ("aarch64".equalsIgnoreCase(ARCH) &&
-                (getVersion(inContainer).compareTo(Version.create(24, 2, 0)) >= 0) &&
-                (getVersion(inContainer).compareTo(Version.create(25, 0, 0)) <= 0)) {
+                (nativeImageVersion.compareTo(Version.create(24, 2, 0)) >= 0) &&
+                (nativeImageVersion.compareTo(Version.create(25, 0, 0)) <= 0)) {
             LOGGER.warn("Support for the Foreign Function and Memory API is currently available only on the AMD64 architecture.");
             LOGGER.warn("Skipping testing app: " + app);
             return;
@@ -774,7 +775,10 @@ public class PerfCheckTest {
                 }
             };
 
-            builderRoutine(app, null, null, null, appDir, processLog, null, switches);
+            // Native Image 25.1 and later eagerly link PDFBox's public-key handler for reflection.
+            final boolean needsBouncyCastle = nativeImageVersion.compareTo(Version.create(25, 1, 0)) >= 0;
+            builderRoutine(app, null, null, null, appDir, processLog,
+                    Map.of("PDFBOX_BOUNCY_CASTLE", Boolean.toString(needsBouncyCastle)), switches);
             findExecutable(Path.of(appDir.getAbsolutePath(), "target"), Pattern.compile(".*mp-orm-dbs-awt.*"));
 
             if (PERF_APP_REPORT) {
@@ -794,7 +798,7 @@ public class PerfCheckTest {
 
                 final String qversion = QUARKUS_VERSION.isSnapshot() ?
                         QUARKUS_VERSION.getGitSHA() + '.' + QUARKUS_VERSION.getVersionString() : QUARKUS_VERSION.getVersionString();
-                final String mversion = getVersion(inContainer).toString();
+                final String mversion = nativeImageVersion.toString();
                 final HttpResponse<String> r;
                 // The json files are like 4K tops, so we can afford Files.readString...
                 if (secondaryPayloads.size() == 1) {
