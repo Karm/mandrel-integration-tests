@@ -721,7 +721,7 @@ public class AppReproducersTest {
 
     @Test
     @Tag("builder-image")
-    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999", inContainer = true)
     public void monitorFieldOffsetContainerTestCompressedRefs(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "6", "");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "6", "Main495", "");
@@ -729,7 +729,7 @@ public class AppReproducersTest {
 
     @Test
     @Tag("builder-image")
-    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999", inContainer = true)
     public void monitorFieldOffsetContainerTestCompressedRefsOn(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "6", "-H:+UseCompressedReferences");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "6", "Main495", "-H:+UseCompressedReferences");
@@ -737,7 +737,7 @@ public class AppReproducersTest {
 
     @Test
     @Tag("builder-image")
-    @IfMandrelVersion(min = "25.0.6", inContainer = true)
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999", inContainer = true)
     public void monitorFieldOffsetContainerTestCompressedRefsOff(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK_BUILDER_IMAGE, "", "-H:-UseCompressedReferences");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK_BUILDER_IMAGE, "", "Main480", "-H:-UseCompressedReferences");
@@ -751,7 +751,7 @@ public class AppReproducersTest {
     }
 
     @Test
-    @IfMandrelVersion(min = "25.0.6")
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999")
     public void monitorFieldOffsetTestCompressedRefs(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "6", "");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "6", "Main495", "");
@@ -765,7 +765,7 @@ public class AppReproducersTest {
      * @throws InterruptedException
      */
     @Test
-    @IfMandrelVersion(min = "25.0.6")
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999")
     public void monitorFieldOffsetTestCompressedRefsOn(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "6", "-H:+UseCompressedReferences");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "6", "Main495", "-H:+UseCompressedReferences");
@@ -775,14 +775,40 @@ public class AppReproducersTest {
      * turning compressed references OFF on Mandrel 25.0.6+ must bring the layout back to the pre-25.0.6 (8-byte reference)
      */
     @Test
-    @IfMandrelVersion(min = "25.0.6")
+    @IfMandrelVersion(min = "25.0.6", max = "25.0.999")
     public void monitorFieldOffsetTestCompressedRefsOff(TestInfo testInfo) throws IOException, InterruptedException {
         monitorFieldOffsetOK(testInfo, Apps.MONITOR_OFFSET_OK, "", "-H:-UseCompressedReferences");
         monitorFieldOffsetNOK(testInfo, Apps.MONITOR_OFFSET_NOK, "", "Main480", "-H:-UseCompressedReferences");
     }
 
+    // GraalVM 25.1 widened the monitor offset in DynamicHub from char to int (GR-73492).
+    @Test
+    @IfMandrelVersion(min = "25.1")
+    public void wideMonitorFieldOffsetTest(TestInfo testInfo) throws IOException, InterruptedException {
+        wideMonitorFieldOffset(testInfo, Apps.WIDE_MONITOR_OFFSET);
+    }
+
+    @Test
+    @Tag("builder-image")
+    @IfMandrelVersion(min = "25.1", inContainer = true)
+    public void wideMonitorFieldOffsetContainerTest(TestInfo testInfo) throws IOException, InterruptedException {
+        wideMonitorFieldOffset(testInfo, Apps.WIDE_MONITOR_OFFSET_BUILDER_IMAGE);
+    }
+
+    private void wideMonitorFieldOffset(TestInfo testInfo, Apps app) throws IOException, InterruptedException {
+        buildAndRunMonitorFieldOffset(testInfo, app, Map.of(), "Completed wait/notify with a wide monitor offset");
+    }
+
     public void monitorFieldOffsetOK(TestInfo testInfo, Apps app, String profileSuffix, String compressedRefsFlag)
             throws IOException, InterruptedException {
+        buildAndRunMonitorFieldOffset(testInfo, app,
+                Map.of(MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN, profileSuffix,
+                        MONITOR_OFFSET_COMPRESSED_REFS_TOKEN, compressedRefsFlag),
+                "Done all 9000 iterations");
+    }
+
+    private void buildAndRunMonitorFieldOffset(TestInfo testInfo, Apps app, Map<String, String> replacements,
+            String expectedOutput) throws IOException, InterruptedException {
         LOGGER.info("Testing app: " + app);
         Process process = null;
         File processLog = null;
@@ -801,23 +827,20 @@ public class AppReproducersTest {
 
             // OK version
             processLog = Path.of(appDir.getAbsolutePath(), "logs", "build-and-run.log").toFile();
-            builderRoutine(app, report, cn, mn, appDir, processLog, null,
-                    Map.of(MONITOR_OFFSET_PROFILE_SUFFIX_TOKEN, profileSuffix,
-                            MONITOR_OFFSET_COMPRESSED_REFS_TOKEN, compressedRefsFlag));
+            builderRoutine(app, report, cn, mn, appDir, processLog, null, replacements);
             LOGGER.info("Running...");
             final List<String> cmd = getRunCommand(app.buildAndRunCmds.runCommands[0]);
             process = runCommand(cmd, appDir, processLog, app);
             assertNotNull(process,
                     "The test application failed to run. Check " + getLogsDir(cn, mn) + File.separator + processLog.getName());
-            process.waitFor(5, TimeUnit.SECONDS);
+            assertTrue(process.waitFor(5, TimeUnit.SECONDS), "The test application did not exit in time");
             Logs.appendln(report, appDir.getAbsolutePath());
             Logs.appendlnSection(report, String.join(" ", cmd));
             Logs.checkLog(cn, mn, app, processLog);
-            processStopper(process, false);
-            final Pattern pok = Pattern.compile(".*Done all 9000 iterations.*");
-            assertTrue(searchLogLines(pok, processLog, Charset.defaultCharset()),
-                    "Expected pattern " + pok + " was not found in the log." +
-                            "Perhaps ContendedPaddingWidth default has changed from 128 bytes to something else?");
+            assertEquals(0, process.exitValue(), "The test application failed");
+            final Pattern expected = Pattern.compile(".*" + Pattern.quote(expectedOutput) + ".*");
+            assertTrue(searchLogLines(expected, processLog, Charset.defaultCharset()),
+                    "Expected runtime output was not found in the log: " + expectedOutput);
         } finally {
             cleanup(process, cn, mn, report, app, processLog);
         }
